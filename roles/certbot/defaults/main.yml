@@ -1,0 +1,8 @@
+---
+certbot_acme: http-01
+certbot_email: ""
+certbot_staging: false
+certbot_dns_provider: ""
+certbot_dns_credentials: ""
+
+certbot_dns_credentials_file: /etc/letsencrypt/dns-credentials.ini

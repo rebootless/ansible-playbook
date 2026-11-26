@@ -60,9 +60,15 @@
     mode: "0400"
   no_log: true
 
+- name: Check for a TLS certificate
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ grafana_domain }}/fullchain.pem"
+  register: grafana_tls_cert
+  when: grafana_domain | length > 0
+
 - name: Determine Grafana root URL
   ansible.builtin.set_fact:
-    grafana_root_url: "{{ ('https://' + grafana_domain + '/grafana/') if grafana_domain else 'http://localhost:3000/' }}"
+    grafana_root_url: "{{ (((grafana_tls_cert.stat.exists) | ternary('https://', 'http://')) + grafana_domain + '/grafana/') if grafana_domain else 'http://localhost:3000/' }}"
     grafana_serve_sub_path: "{{ 'true' if grafana_domain else 'false' }}"
 
 - name: Deploy prometheus.yml

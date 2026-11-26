@@ -1,0 +1,105 @@
+---
+- name: Install certbot
+  ansible.builtin.apt:
+    name: "{{ ['certbot'] + (['python3-certbot-dns-' + certbot_dns_provider] if certbot_acme == 'dns-01' else []) }}"
+    state: present
+    update_cache: true
+
+- name: Create certbot directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /etc/letsencrypt
+    - /etc/letsencrypt/renewal-hooks/deploy
+
+- name: Write DNS plugin credentials
+  ansible.builtin.copy:
+    content: "{{ certbot_dns_credentials | trim }}\n"
+    dest: "{{ certbot_dns_credentials_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: certbot_acme == 'dns-01'
+
+- name: Install deploy hook that reloads nginx after renewal
+  ansible.builtin.copy:
+    content: |
+      #!/bin/sh
+      if systemctl is-active --quiet nginx; then
+          systemctl reload nginx
+      fi
+    dest: /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+# HTTP-01 needs the running nginx to already serve the challenge location
+- name: Apply nginx site config before the HTTP-01 challenge
+  ansible.builtin.import_role:
+    name: nginx
+    tasks_from: site
+  when: certbot_acme == 'http-01'
+
+- name: Check for an existing renewal config
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/renewal/{{ nginx_domain }}.conf"
+  register: certbot_renewal_stat
+
+- name: Read the existing renewal config
+  ansible.builtin.slurp:
+    src: "/etc/letsencrypt/renewal/{{ nginx_domain }}.conf"
+  register: certbot_renewal_conf
+  when: certbot_renewal_stat.stat.exists
+
+# --keep-until-expiring ignores a changed ACME server or challenge method, so force a reissue in those cases
+- name: Detect changed issuance settings
+  ansible.builtin.set_fact:
+    certbot_force: >-
+      {{ certbot_renewal_stat.stat.exists and
+         ((('acme-staging' in (certbot_renewal_conf.content | b64decode)) != (certbot_staging | bool)) or
+          ((certbot_renewal_conf.content | b64decode) is not search('authenticator = ' + certbot_authenticator + '\\s'))) }}
+  vars:
+    certbot_authenticator: "{{ 'webroot' if certbot_acme == 'http-01' else 'dns-' + certbot_dns_provider }}"
+
+- name: Obtain the certificate
+  ansible.builtin.command:
+    argv: >-
+      {{ ['certbot', 'certonly', '--non-interactive', '--agree-tos',
+          '--cert-name', nginx_domain,
+          '--domain', nginx_domain]
+         + (['--email', certbot_email] if certbot_email | length > 0 else ['--register-unsafely-without-email'])
+         + (['--webroot', '--webroot-path', '/var/www/' + nginx_domain]
+            if certbot_acme == 'http-01' else
+            ['--authenticator', 'dns-' + certbot_dns_provider,
+             '--dns-' + certbot_dns_provider + '-credentials', certbot_dns_credentials_file])
+         + (['--staging'] if certbot_staging | bool else [])
+         + (['--force-renewal'] if certbot_force | bool else ['--keep-until-expiring']) }}
+  register: certbot_result
+  changed_when: "'Successfully received certificate' in certbot_result.stdout"
+  notify: reload nginx
+
+- name: Enable the certbot renewal timer
+  ansible.builtin.systemd:
+    name: certbot.timer
+    enabled: true
+    state: started
+  when: not ansible_check_mode
+
+- name: Apply nginx site config with TLS
+  ansible.builtin.import_role:
+    name: nginx
+    tasks_from: site
+  when: deploy_nginx | bool
+
+- name: Show summary
+  ansible.builtin.debug:
+    msg:
+      - "Domain:      {{ nginx_domain }}"
+      - "Challenge:   {{ certbot_acme }}"
+      - "Staging:     {{ certbot_staging }}"
+      - "Certificate: /etc/letsencrypt/live/{{ nginx_domain }}/fullchain.pem"

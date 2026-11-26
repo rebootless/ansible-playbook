@@ -3,6 +3,7 @@
   ansible.builtin.systemd:
     name: nginx
     state: reloaded
+  when: deploy_nginx | default(true) | bool
 
 # A plain "systemctl restart avahi-daemon" is unreliable on Debian/Ubuntu:
 # avahi-daemon is both unit-activated (avahi-daemon.service) and socket-activated (avahi-daemon.socket)

@@ -17,6 +17,7 @@ All components can be enabled or disabled via `deploy_*` variables.
 | SSH | OpenSSH and optional firewall rules |
 | fail2ban | SSH protection |
 | nginx | Reverse proxy, optional PHP-FPM and Avahi |
+| certbot | Let's Encrypt certificate (HTTP-01 or DNS-01) |
 | Grafana | Grafana, Prometheus, Node Exporter (Docker) |
 | Portainer | Docker management UI |
 | Filebrowser | Web file manager |
@@ -77,6 +78,10 @@ portainer_domain: "<PORTAINER_DOMAIN>"
 filebrowser_user: "<FILEBROWSER_USER>"
 filebrowser_password: "<FILEBROWSER_PASSWORD>"
 filebrowser_domain: "<FILEBROWSER_DOMAIN>"
+
+certbot_dns_provider: "<CERTBOT_DNS_PROVIDER>"   # dns-01 only
+certbot_dns_credentials: |                       # dns-01 only
+  <CERTBOT_DNS_CREDENTIALS>
 ```
 
 All `deploy_*` variables default to `true`.
@@ -95,6 +100,7 @@ Deploy selected components:
 ansible-playbook deploy-server.yml --tags ssh,firewall,fail2ban,docker,nginx,portainer
 ansible-playbook deploy-server.yml --tags ssh,firewall,fail2ban,docker,nginx,filebrowser
 ansible-playbook deploy-server.yml --tags ssh,firewall,fail2ban,docker,nginx,grafana
+ansible-playbook deploy-server.yml --tags ssh,firewall,fail2ban,nginx,certbot
 ```
 
 Check mode:
@@ -132,6 +138,15 @@ Installs fail2ban and configures a minimal SSH jail.
 
 Installs nginx, creates the site root and virtual host, and optionally configures Avahi (`.local` hostnames), PHP-FPM, reverse proxies, and HTTP/HTTPS/mDNS firewall rules. It never installs a firewall. The Docker role is included when a proxy is enabled.
 
+### certbot
+
+Obtains a Let's Encrypt certificate for `nginx_domain` using certbot from APT. nginx then serves HTTPS and redirects HTTP to it. Renewal is handled by `certbot.timer`; a deploy hook reloads nginx.
+
+- **`http-01`**: requires `deploy_nginx`, public DNS pointing to the server, and port 80 reachable from the internet.
+- **`dns-01`**: requires `certbot_dns_provider` (`cloudflare`, `digitalocean`, `dnsimple`, `linode`, `ovh`, `rfc2136`) and `certbot_dns_credentials`.
+
+`.local` names are not supported: set `deploy_certbot: false` for LAN-only hosts.
+
 ### Docker
 
 Installs Docker Engine and Compose plugins from Docker's official APT repository on Debian and Ubuntu, then starts Docker. Used by nginx proxies and all Docker-based services.
@@ -152,7 +167,7 @@ Docker Compose deployment of File Browser. Creates the admin user on first run o
 
 - Passwords are stored in files with mode `0600`; sensitive tasks use `no_log` where appropriate. Use Ansible Vault for production secrets.
 - Docker services bind to localhost and should be exposed only through a reverse proxy.
-- TLS certificates and Let's Encrypt are not configured by default.
+- TLS is provided by the certbot role; with `deploy_certbot: false` and no existing certificate, nginx serves plain HTTP.
 - Re-enable SSH host key checking for production deployments.
 
 ## License

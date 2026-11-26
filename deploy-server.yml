@@ -67,6 +67,44 @@
         - deploy_nginx | bool
         - nginx_install_avahi | bool
 
+    - name: Assert certbot variables
+      ansible.builtin.assert:
+        that:
+          - certbot_acme in ['http-01', 'dns-01']
+          - certbot_email is defined
+          - certbot_email == '' or certbot_email is regex('^[^<>@ ]+@[^<>@ ]+$')
+          - nginx_domain is defined and nginx_domain | length > 0
+          - nginx_domain is not regex('\\.local$')
+        fail_msg: >-
+          deploy_certbot needs certbot_acme (http-01/dns-01), certbot_email
+          (a valid address or "") and a public nginx_domain (Let's Encrypt does not
+          issue certificates for ".local" names). Set deploy_certbot: false
+          for LAN-only hosts.
+      when: deploy_certbot | bool
+      tags: [certbot]
+
+    - name: Assert certbot HTTP-01 requirements
+      ansible.builtin.assert:
+        that:
+          - deploy_nginx | bool
+        fail_msg: "certbot_acme: http-01 is served by nginx, so deploy_nginx must be true"
+      when:
+        - deploy_certbot | bool
+        - certbot_acme == 'http-01'
+      tags: [certbot]
+
+    - name: Assert certbot DNS-01 requirements
+      ansible.builtin.assert:
+        that:
+          - certbot_dns_provider in ['cloudflare', 'digitalocean', 'dnsimple', 'linode', 'ovh', 'rfc2136']
+          - certbot_dns_credentials | trim | length > 0
+          - "'<CERTBOT_DNS_CREDENTIALS>' not in certbot_dns_credentials"
+        fail_msg: "certbot_acme: dns-01 needs a supported certbot_dns_provider and certbot_dns_credentials"
+      when:
+        - deploy_certbot | bool
+        - certbot_acme == 'dns-01'
+      tags: [certbot]
+
     - name: Assert grafana variables
       ansible.builtin.assert:
         that:
@@ -128,6 +166,10 @@
     - role: nginx
       when: deploy_nginx | bool
       tags: [nginx]
+
+    - role: certbot
+      when: deploy_certbot | bool
+      tags: [certbot]
 
     - role: grafana
       when: deploy_grafana | bool

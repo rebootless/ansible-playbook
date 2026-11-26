@@ -40,6 +40,7 @@ deploy_firewall: true
 deploy_ssh: true
 deploy_fail2ban: true
 deploy_nginx: true
+deploy_certbot: true
 deploy_grafana: true
 deploy_portainer: true
 deploy_filebrowser: true
@@ -84,6 +85,34 @@ nginx_filebrowser_proxy: true
 # Opens http/https/mdns on the active firewall backend.
 # Example: true/false
 nginx_configure_firewall: true
+
+# ==================================================================
+# certbot
+# ==================================================================
+# Which ACME challenge method to use
+# Example: http-01/dns-01
+certbot_acme: http-01
+
+# Email for the ACME account
+# NOTE: Optional. Leave empty ("") to register without an email
+# Example: "admin@example.com" or ""
+certbot_email: ""
+
+# Use the Let's Encrypt staging environment (untrusted certificates, relaxed rate limits)
+# NOTE: Switching true -> false reissues the certificate. Switching back over a production certificate fails on purpose
+# Example: true/false
+certbot_staging: false
+
+# DNS plugin, installed as python3-certbot-dns-<provider>
+# NOTE: Only used with dns-01
+# Example: cloudflare/digitalocean/dnsimple/linode/ovh/rfc2136
+certbot_dns_provider: "<CERTBOT_DNS_PROVIDER>"
+
+# Contents of the plugin's credentials file, written to the target with mode 0600
+# NOTE: Only used with dns-01. Keys depend on the provider
+# Example (cloudflare): "dns_cloudflare_api_token = <API_TOKEN>"
+certbot_dns_credentials: |
+  <CERTBOT_DNS_CREDENTIALS>
 
 # ==================================================================
 # grafana

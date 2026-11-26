@@ -1,6 +1,33 @@
+{% if nginx_tls %}
 server {
     listen 80;
     server_name {{ nginx_domain }};
+
+    server_tokens off;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/{{ nginx_domain }};
+        default_type "text/plain";
+    }
+
+    location / {
+        return 301 https://{{ nginx_domain }}$request_uri;
+    }
+}
+
+{% endif %}
+server {
+{% if nginx_tls %}
+    listen 443 ssl;
+    server_name {{ nginx_domain }};
+
+    ssl_certificate     /etc/letsencrypt/live/{{ nginx_domain }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ nginx_domain }}/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+{% else %}
+    listen 80;
+    server_name {{ nginx_domain }};
+{% endif %}
     root /var/www/{{ nginx_domain }};
 
     index index.php index.html;
@@ -10,6 +37,13 @@ server {
     access_log /var/log/nginx/{{ nginx_domain }}_access.log;
     error_log  /var/log/nginx/{{ nginx_domain }}_error.log;
 
+{% if not nginx_tls %}
+    # ^~ takes precedence over the dotfile deny rule below
+    location ^~ /.well-known/acme-challenge/ {
+        default_type "text/plain";
+    }
+
+{% endif %}
     location / {
         try_files $uri $uri/ =404;
     }

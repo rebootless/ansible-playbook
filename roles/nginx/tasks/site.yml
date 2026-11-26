@@ -1,0 +1,51 @@
+---
+- name: Detect installed PHP version
+  ansible.builtin.command: php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;'
+  register: php_version_result
+  changed_when: false
+  when: nginx_install_php | bool
+
+- name: Set php_version fact
+  ansible.builtin.set_fact:
+    php_version: "{{ php_version_result.stdout }}"
+  when: nginx_install_php | bool
+
+# TLS follows the certificate on disk, so runs without the certbot role never downgrade the site to HTTP
+- name: Check for a TLS certificate
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ nginx_domain }}/fullchain.pem"
+  register: nginx_tls_cert
+
+- name: Set TLS fact
+  ansible.builtin.set_fact:
+    nginx_tls: "{{ nginx_tls_cert.stat.exists }}"
+
+# Ansible only rewrites the file when its content actually differs, and keeps a timestamped .XXXX@ backup
+- name: Deploy nginx site config
+  ansible.builtin.template:
+    src: site.conf.j2
+    dest: "/etc/nginx/sites-available/{{ nginx_domain }}"
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+  notify: reload nginx
+
+- name: Remove default nginx site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+
+- name: Enable site
+  ansible.builtin.file:
+    src: "/etc/nginx/sites-available/{{ nginx_domain }}"
+    dest: "/etc/nginx/sites-enabled/{{ nginx_domain }}"
+    state: link
+  notify: reload nginx
+
+- name: Validate nginx configuration
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Flush handlers so nginx is reloaded before continuing
+  ansible.builtin.meta: flush_handlers
