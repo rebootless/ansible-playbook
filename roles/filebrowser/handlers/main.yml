@@ -1,6 +1,7 @@
 ---
-- name: restart filebrowser stack
-  community.docker.docker_compose_v2:
-    project_src: "{{ filebrowser_deploy_dir }}"
-    state: present
-    pull: always
+# IMPORTANT: deprecated since 2026-09-01 (File Browser upstream repository archived)
+# - name: restart filebrowser stack
+#   community.docker.docker_compose_v2:
+#     project_src: "{{ filebrowser_deploy_dir }}"
+#     state: present
+#     pull: always

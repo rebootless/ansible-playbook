@@ -73,11 +73,13 @@
     state: present
   when: nginx_install_php | bool
 
-# Docker is only required if we are wiring up a reverse proxy to a Docker-based backend (Grafana / Portainer / File Browser).
+# Docker is only required if we are wiring up a reverse proxy to a Docker-based backend (Grafana / Portainer / Nextcloud).
 - name: Ensure Docker is installed for reverse-proxied backends
   ansible.builtin.include_role:
     name: docker
-  when: (nginx_grafana_proxy or nginx_portainer_proxy or nginx_filebrowser_proxy) | bool
+  # IMPORTANT: deprecated since 2026-09-01 (File Browser upstream repository archived)
+  # when: (nginx_grafana_proxy or nginx_portainer_proxy or nginx_filebrowser_proxy) | bool
+  when: (nginx_grafana_proxy or nginx_portainer_proxy or nginx_nextcloud_proxy) | bool
 
 - name: Check whether firewall-cmd is available
   ansible.builtin.command: which firewall-cmd
@@ -186,7 +188,9 @@
       - "PHP-FPM:            {{ nginx_install_php }}{{ (' (' + php_version + ')') if (nginx_install_php | bool) else '' }}"
       - "Grafana proxy:      {{ nginx_grafana_proxy }}"
       - "Portainer proxy:    {{ nginx_portainer_proxy }}"
-      - "File Browser proxy: {{ nginx_filebrowser_proxy }}"
+      - "Nextcloud proxy:    {{ nginx_nextcloud_proxy }}"
+      # IMPORTANT: deprecated since 2026-09-01 (File Browser upstream repository archived)
+      # - "File Browser proxy: {{ nginx_filebrowser_proxy }}"
       - >-
         Firewall (firewalld): {{ 'http, https, mdns allowed' if (nginx_firewalld_result is defined and nginx_firewalld_result is changed)
         else ('available, not touched' if (nginx_configure_firewall | bool and nginx_firewalld_present.rc == 0) else 'not configured / not installed') }}

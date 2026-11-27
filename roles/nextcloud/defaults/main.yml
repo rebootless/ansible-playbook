@@ -1,0 +1,12 @@
+---
+nextcloud_deploy_dir: /opt/nextcloud-stack
+nextcloud_user: admin
+nextcloud_password: ""
+nextcloud_db_password: ""
+nextcloud_extra_trusted_domains: []
+nextcloud_upload_limit: "16G"
+nextcloud_wipe_existing: false
+
+nextcloud_image_version: "34.0.6"
+nextcloud_postgres_image_version: "18.7"
+nextcloud_redis_image_version: "8.10.1"

@@ -122,14 +122,28 @@
         fail_msg: "deploy_portainer is enabled but required portainer_* vars are missing"
       when: deploy_portainer | bool
 
-    - name: Assert filebrowser variables
+    # IMPORTANT: deprecated since 2026-09-01 (File Browser upstream repository archived)
+    # - name: Assert filebrowser variables
+      # ansible.builtin.assert:
+        # that:
+          # - filebrowser_user is defined
+          # - filebrowser_password is defined
+          # - filebrowser_domain is defined
+        # fail_msg: "deploy_filebrowser is enabled but required filebrowser_* vars are missing"
+      # when: deploy_filebrowser | bool
+
+    - name: Assert nextcloud variables
       ansible.builtin.assert:
         that:
-          - filebrowser_user is defined
-          - filebrowser_password is defined
-          - filebrowser_domain is defined
-        fail_msg: "deploy_filebrowser is enabled but required filebrowser_* vars are missing"
-      when: deploy_filebrowser | bool
+          - nextcloud_user is defined and nextcloud_user | length > 0
+          - nextcloud_password is defined and nextcloud_password | length >= 10
+          - nextcloud_db_password is defined and nextcloud_db_password | length > 0
+          - "'<NEXTCLOUD_' not in (nextcloud_user ~ nextcloud_password ~ nextcloud_db_password)"
+        fail_msg: >-
+          deploy_nextcloud needs nextcloud_user, nextcloud_password (10+ characters)
+          and nextcloud_db_password with the placeholders replaced
+      when: deploy_nextcloud | bool
+      tags: [nextcloud]
 
     - name: Warn about dangling nginx proxy toggles
       ansible.builtin.debug:
@@ -140,7 +154,9 @@
       loop:
         - grafana
         - portainer
-        - filebrowser
+        - nextcloud
+        # IMPORTANT: deprecated since 2026-09-01 (File Browser upstream repository archived)
+        # - filebrowser
       when:
         - deploy_nginx | bool
         - lookup('vars', 'nginx_' + item + '_proxy') | bool
@@ -179,6 +195,11 @@
       when: deploy_portainer | bool
       tags: [portainer]
 
-    - role: filebrowser
-      when: deploy_filebrowser | bool
-      tags: [filebrowser]
+    - role: nextcloud
+      when: deploy_nextcloud | bool
+      tags: [nextcloud]
+
+    # IMPORTANT: deprecated since 2026-09-01 (File Browser upstream repository archived)
+    # - role: filebrowser
+      # when: deploy_filebrowser | bool
+      # tags: [filebrowser]

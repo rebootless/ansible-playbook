@@ -1,0 +1,78 @@
+services:
+  db:
+    image: "postgres:{{ nextcloud_postgres_image_version }}-alpine"
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD_FILE: /run/secrets/nextcloud_db_password
+    secrets:
+      - nextcloud_db_password
+    volumes:
+      # PostgreSQL 18+ expects the mount at /var/lib/postgresql
+      - ./db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nextcloud -d nextcloud"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: "redis:{{ nextcloud_redis_image_version }}-alpine"
+    restart: unless-stopped
+    # Cache and file locks only, so nothing is persisted
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  app:
+    image: "nextcloud:{{ nextcloud_image_version }}-apache"
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD_FILE: /run/secrets/nextcloud_db_password
+      NEXTCLOUD_ADMIN_USER: {{ nextcloud_user | to_json | replace('$', '$$') }}
+      NEXTCLOUD_ADMIN_PASSWORD_FILE: /run/secrets/nextcloud_admin_password
+      REDIS_HOST: redis
+      PHP_UPLOAD_LIMIT: "{{ nextcloud_upload_limit }}"
+      APACHE_BODY_LIMIT: "0"
+{% if nextcloud_behind_proxy %}
+      OVERWRITEWEBROOT: /nextcloud
+      OVERWRITEPROTOCOL: "{{ nextcloud_scheme }}"
+      OVERWRITECLIURL: "{{ nextcloud_scheme }}://{{ nginx_domain }}/nextcloud"
+      # nginx reaches the container through a Docker bridge gateway
+      TRUSTED_PROXIES: "172.16.0.0/12 192.168.0.0/16"
+{% endif %}
+    secrets:
+      - nextcloud_db_password
+      - nextcloud_admin_password
+    volumes:
+      - ./html:/var/www/html
+    ports:
+      # Bind only to loopback — expose via the nginx role's reverse proxy
+      - "127.0.0.1:8080:80"
+
+  cron:
+    image: "nextcloud:{{ nextcloud_image_version }}-apache"
+    restart: unless-stopped
+    entrypoint: /cron.sh
+    depends_on:
+      - app
+    volumes:
+      - ./html:/var/www/html
+
+secrets:
+  nextcloud_db_password:
+    file: ./secrets/nextcloud_db_password.txt
+  nextcloud_admin_password:
+    file: ./secrets/nextcloud_admin_password.txt

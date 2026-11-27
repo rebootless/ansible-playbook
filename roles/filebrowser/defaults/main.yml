@@ -1,13 +1,14 @@
 ---
-filebrowser_deploy_dir: /opt/filebrowser-stack
-filebrowser_user: admin
-filebrowser_password: admin
-filebrowser_domain: ""
-filebrowser_wipe_existing: false
-filebrowser_uid: 1000
-filebrowser_gid: 1000
-
-# Forever loading screen — fixed upstream in v2.63.5. Don't go below that
-# Upstream repository was archived on 2026-09-01
-# Latest release: v2.63.23
-filebrowser_image_version: "v2.63.23"
+# IMPORTANT: deprecated since 2026-09-01 (File Browser upstream repository archived)
+# filebrowser_deploy_dir: /opt/filebrowser-stack
+# filebrowser_user: admin
+# filebrowser_password: admin
+# filebrowser_domain: ""
+# filebrowser_wipe_existing: false
+# filebrowser_uid: 1000
+# filebrowser_gid: 1000
+#
+# # Forever loading screen — fixed upstream in v2.63.5. Don't go below that
+# # Upstream repository was archived on 2026-09-01
+# # Latest release: v2.63.23
+# filebrowser_image_version: "v2.63.23"

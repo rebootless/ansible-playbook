@@ -1,3 +1,4 @@
+{# IMPORTANT: deprecated since 2026-09-01 (File Browser upstream repository archived)
     location = /filebrowser {
         return 301 /filebrowser/;
     }
@@ -13,3 +14,4 @@
         proxy_set_header Connection "upgrade";
         proxy_pass {{ nginx_filebrowser_upstream }};
     }
+#}

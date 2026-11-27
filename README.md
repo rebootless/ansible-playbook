@@ -20,7 +20,8 @@ All components can be enabled or disabled via `deploy_*` variables.
 | certbot | Let's Encrypt certificate (HTTP-01 or DNS-01) |
 | Grafana | Grafana, Prometheus, Node Exporter (Docker) |
 | Portainer | Docker management UI |
-| Filebrowser | Web file manager |
+| Nextcloud | Files, with PostgreSQL, Redis and cron (Docker) |
+| ~~Filebrowser~~ | Deprecated since 2026-09-01 |
 
 Docker services bind to `127.0.0.1` and are exposed through nginx reverse proxies.
 
@@ -75,9 +76,9 @@ grafana_domain: "<GRAFANA_DOMAIN>"
 portainer_password: "<PORTAINER_PASSWORD>"
 portainer_domain: "<PORTAINER_DOMAIN>"
 
-filebrowser_user: "<FILEBROWSER_USER>"
-filebrowser_password: "<FILEBROWSER_PASSWORD>"
-filebrowser_domain: "<FILEBROWSER_DOMAIN>"
+nextcloud_user: "<NEXTCLOUD_USER>"
+nextcloud_password: "<NEXTCLOUD_PASSWORD>"
+nextcloud_db_password: "<NEXTCLOUD_DB_PASSWORD>"
 
 certbot_dns_provider: "<CERTBOT_DNS_PROVIDER>"   # dns-01 only
 certbot_dns_credentials: |                       # dns-01 only
@@ -98,7 +99,7 @@ Deploy selected components:
 
 ```bash
 ansible-playbook deploy-server.yml --tags ssh,firewall,fail2ban,docker,nginx,portainer
-ansible-playbook deploy-server.yml --tags ssh,firewall,fail2ban,docker,nginx,filebrowser
+ansible-playbook deploy-server.yml --tags ssh,firewall,fail2ban,docker,nginx,nextcloud
 ansible-playbook deploy-server.yml --tags ssh,firewall,fail2ban,docker,nginx,grafana
 ansible-playbook deploy-server.yml --tags ssh,firewall,fail2ban,nginx,certbot
 ```
@@ -159,9 +160,13 @@ Docker Compose stack with Grafana, Prometheus, and Node Exporter. Imports the No
 
 Docker Compose deployment of Portainer CE. Admin credentials come from a secret file. Supports `portainer_wipe_existing` and configurable image versions.
 
-### Filebrowser
+### Nextcloud
 
-Docker Compose deployment of File Browser. Creates the admin user on first run only. Supports `filebrowser_wipe_existing` and configurable image versions.
+Docker Compose stack: Nextcloud (Apache), PostgreSQL, Redis and a cron container. Listens on `127.0.0.1:8080` and is served by nginx at `/nextcloud/`. Admin and database credentials apply on first install only. Trusted domains are `localhost`, `nginx_domain` and `nextcloud_extra_trusted_domains`; the playbook overwrites manual changes to this list. Rerun `--tags nextcloud` after a TLS certificate is first issued. Upgrade one major version at a time and back up the database and `html/` first.
+
+### Filebrowser (deprecated)
+
+Deprecated since 2026-09-01, when the upstream repository was archived. An old container still bound to `127.0.0.1:8080` must be stopped before deploying Nextcloud.
 
 ## Security
 

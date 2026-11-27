@@ -1,20 +1,21 @@
-services:
-  filebrowser:
-    image: "filebrowser/filebrowser:{{ filebrowser_image_version }}"
-    restart: unless-stopped
-    command:
-      - -d
-      - /database/filebrowser.db
-      - --baseurl
-      - /filebrowser
-    volumes:
-      - ./srv:/srv
-      - ./database:/database
-    ports:
-      - "127.0.0.1:8080:80"
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost/health || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 10s
+# IMPORTANT: deprecated since 2026-09-01 (File Browser upstream repository archived)
+# services:
+#   filebrowser:
+#     image: "filebrowser/filebrowser:{{ filebrowser_image_version }}"
+#     restart: unless-stopped
+#     command:
+#       - -d
+#       - /database/filebrowser.db
+#       - --baseurl
+#       - /filebrowser
+#     volumes:
+#       - ./srv:/srv
+#       - ./database:/database
+#     ports:
+#       - "127.0.0.1:8080:80"
+#     healthcheck:
+#       test: ["CMD-SHELL", "wget -qO- http://localhost/health || exit 1"]
+#       interval: 10s
+#       timeout: 5s
+#       retries: 6
+#       start_period: 10s

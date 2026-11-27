@@ -43,7 +43,9 @@ deploy_nginx: true
 deploy_certbot: true
 deploy_grafana: true
 deploy_portainer: true
-deploy_filebrowser: true
+deploy_nextcloud: true
+# IMPORTANT: deprecated since 2026-09-01 (File Browser upstream repository archived)
+# deploy_filebrowser: true
 
 # ==================================================================
 # SSH
@@ -80,7 +82,9 @@ nginx_install_php: false
 # Example: true/false
 nginx_grafana_proxy: true
 nginx_portainer_proxy: true
-nginx_filebrowser_proxy: true
+nginx_nextcloud_proxy: true
+# IMPORTANT: deprecated since 2026-09-01 (File Browser upstream repository archived)
+# nginx_filebrowser_proxy: true
 
 # Opens http/https/mdns on the active firewall backend.
 # Example: true/false
@@ -170,31 +174,74 @@ portainer_wipe_existing: false
 portainer_image_version: "2.39.5"
 
 # ==================================================================
-# filebrowser
+# nextcloud
 # ==================================================================
-# File Browser admin login
+# Nextcloud admin login
+# NOTE: Applied on first install only
 # Example: "admin"
-filebrowser_user: "<FILEBROWSER_USER>"
+nextcloud_user: "<NEXTCLOUD_USER>"
 
-# File Browser admin password
-# NOTE: Since v2.34.1, File Browser enforces a minimum password length of 12 characters by default
-# Example: "F1leBrowser-Str0ng-Pass!" (12+ characters)
-filebrowser_password: "<FILEBROWSER_PASSWORD>"
+# Nextcloud admin password
+# NOTE: Applied on first install only
+# Example: "N3xtcloud-Str0ng-Pass!" (10+ characters)
+nextcloud_password: "<NEXTCLOUD_PASSWORD>"
 
-# Optional public hostname for File Browser
-# NOTE: Leave empty ("") if you don't expose it via nginx
-# Example: "files.example.com" or ""
-filebrowser_domain: "<FILEBROWSER_DOMAIN>"
+# PostgreSQL password for the Nextcloud database
+# NOTE: Applied on first install only
+# Example: "P0stgres-Str0ng-Pass!"
+nextcloud_db_password: "<NEXTCLOUD_DB_PASSWORD>"
 
-# Absolute path on the target host where the File Browser compose stack and its data (srv/, database/) live.
-# Example: /opt/filebrowser-stack
-filebrowser_deploy_dir: /opt/filebrowser-stack
+# Additional hostnames or IPs allowed to open Nextcloud. nginx_domain is always trusted
+# Example: ["192.168.1.10"] or ["192.168.1.20", "cloud.example.org"] or []
+nextcloud_extra_trusted_domains: []
 
-# DESTRUCTIVE if true — wipes the existing stack and all its data
+# PHP upload limit
+# Example: "16G"
+nextcloud_upload_limit: "16G"
+
+# Absolute path on the target host where the Nextcloud compose stack and its data (html/, db/) live
+# NOTE: compose.override.yaml in this directory is never touched by the playbook.
+# Example: /opt/nextcloud-stack
+nextcloud_deploy_dir: /opt/nextcloud-stack
+
+# DESTRUCTIVE if true — wipes the existing stack and all its data, including compose.override.yaml
 # Example: true/false
-filebrowser_wipe_existing: false
+nextcloud_wipe_existing: false
 
-# Upstream repository was archived on 2026-09-01
-# NOTE: Forever loading screen — fixed upstream in v2.63.5. Don't go below that
-# Latest release: v2.63.23
-filebrowser_image_version: "v2.63.23"
+# Nextcloud: 34.0.6 (no "v" prefix). Upgrade one major version at a time
+# PostgreSQL: 18.7. A new major version requires a manual database migration
+# Redis: 8.10.1
+nextcloud_image_version: "34.0.6"
+nextcloud_postgres_image_version: "18.7"
+nextcloud_redis_image_version: "8.10.1"
+
+# IMPORTANT: deprecated since 2026-09-01 (File Browser upstream repository archived)
+# # ==================================================================
+# # filebrowser
+# # ==================================================================
+# # File Browser admin login
+# # Example: "admin"
+# filebrowser_user: "<FILEBROWSER_USER>"
+#
+# # File Browser admin password
+# # NOTE: Since v2.34.1, File Browser enforces a minimum password length of 12 characters by default
+# # Example: "F1leBrowser-Str0ng-Pass!" (12+ characters)
+# filebrowser_password: "<FILEBROWSER_PASSWORD>"
+#
+# # Optional public hostname for File Browser
+# # NOTE: Leave empty ("") if you don't expose it via nginx
+# # Example: "files.example.com" or ""
+# filebrowser_domain: "<FILEBROWSER_DOMAIN>"
+#
+# # Absolute path on the target host where the File Browser compose stack and its data (srv/, database/) live.
+# # Example: /opt/filebrowser-stack
+# filebrowser_deploy_dir: /opt/filebrowser-stack
+#
+# # DESTRUCTIVE if true — wipes the existing stack and all its data
+# # Example: true/false
+# filebrowser_wipe_existing: false
+#
+# # Upstream repository was archived on 2026-09-01
+# # NOTE: Forever loading screen — fixed upstream in v2.63.5. Don't go below that
+# # Latest release: v2.63.23
+# filebrowser_image_version: "v2.63.23"

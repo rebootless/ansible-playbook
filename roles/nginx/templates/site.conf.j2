@@ -57,8 +57,13 @@ server {
 {% if nginx_portainer_proxy %}
 {% include 'partials/portainer-proxy.conf.j2' %}
 {% endif %}
+{# IMPORTANT: deprecated since 2026-09-01 (File Browser upstream repository archived)
 {% if nginx_filebrowser_proxy %}
 {% include 'partials/filebrowser-proxy.conf.j2' %}
+{% endif %}
+#}
+{% if nginx_nextcloud_proxy %}
+{% include 'partials/nextcloud-proxy.conf.j2' %}
 {% endif %}
 {% if nginx_install_php %}
     location ~ \.php$ {

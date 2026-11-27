@@ -1,6 +1,7 @@
 ---
-galaxy_info:
-  description: File Browser web file manager via Docker Compose.
-  min_ansible_version: "2.15"
-dependencies:
-  - role: docker
+# IMPORTANT: deprecated since 2026-09-01 (File Browser upstream repository archived)
+# galaxy_info:
+#   description: File Browser web file manager via Docker Compose.
+#   min_ansible_version: "2.15"
+# dependencies:
+#   - role: docker

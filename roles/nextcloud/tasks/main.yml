@@ -1,0 +1,128 @@
+---
+- name: Check for an existing compose file
+  ansible.builtin.stat:
+    path: "{{ nextcloud_deploy_dir }}/compose.yaml"
+  register: nextcloud_existing_compose
+
+- name: Wipe existing Nextcloud stack and all data
+  when: nextcloud_wipe_existing | bool
+  block:
+    - name: Stop and remove existing stack
+      community.docker.docker_compose_v2:
+        project_src: "{{ nextcloud_deploy_dir }}"
+        state: absent
+        remove_volumes: true
+      when: nextcloud_existing_compose.stat.exists
+      failed_when: false
+
+    - name: Remove deploy directory
+      ansible.builtin.file:
+        path: "{{ nextcloud_deploy_dir }}"
+        state: absent
+
+# html/ and db/ ownership is managed by the images themselves, so it is not enforced here
+- name: Create deploy directory
+  ansible.builtin.file:
+    path: "{{ nextcloud_deploy_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Create secrets directory
+  ansible.builtin.file:
+    path: "{{ nextcloud_deploy_dir }}/secrets"
+    state: directory
+    mode: "0700"
+
+# Both images read the secrets as root before dropping privileges
+- name: Write Nextcloud secrets
+  ansible.builtin.copy:
+    content: "{{ item.value }}"
+    dest: "{{ nextcloud_deploy_dir }}/secrets/{{ item.name }}.txt"
+    mode: "0600"
+  loop:
+    - { name: nextcloud_admin_password, value: "{{ nextcloud_password }}" }
+    - { name: nextcloud_db_password, value: "{{ nextcloud_db_password }}" }
+  no_log: true
+
+- name: Check for a TLS certificate
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ nginx_domain }}/fullchain.pem"
+  register: nextcloud_tls_cert
+
+- name: Set reverse proxy facts
+  ansible.builtin.set_fact:
+    nextcloud_behind_proxy: "{{ (deploy_nginx | default(false) | bool) and (nginx_nextcloud_proxy | default(false) | bool) }}"
+    nextcloud_scheme: "{{ nextcloud_tls_cert.stat.exists | ternary('https', 'http') }}"
+
+- name: Deploy compose.yaml
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: "{{ nextcloud_deploy_dir }}/compose.yaml"
+    mode: "0644"
+  notify: restart nextcloud stack
+
+- name: Flush handlers so config changes are applied before we (re)start
+  ansible.builtin.meta: flush_handlers
+
+# No "files" option, so Docker Compose also picks up a manual compose.override.yaml
+- name: Start Nextcloud stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ nextcloud_deploy_dir }}"
+    state: present
+    pull: always
+
+- name: Wait for Nextcloud installation to finish
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8080/status.php"
+    status_code: 200
+    headers:
+      Host: localhost
+  register: nextcloud_health
+  until: nextcloud_health.json is defined and nextcloud_health.json.installed | default(false)
+  retries: 60
+  delay: 10
+  when: not ansible_check_mode
+
+- name: Configure Nextcloud through occ
+  when: not ansible_check_mode
+  vars:
+    nextcloud_occ: [docker, compose, exec, -T, -u, www-data, app, php, occ]
+    nextcloud_trusted_domains: "{{ (['localhost', nginx_domain] + nextcloud_extra_trusted_domains) | unique }}"
+  block:
+    - name: Read trusted domains
+      ansible.builtin.command:
+        argv: "{{ nextcloud_occ + ['config:system:get', 'trusted_domains'] }}"
+        chdir: "{{ nextcloud_deploy_dir }}"
+      register: nextcloud_current_domains
+      changed_when: false
+
+    - name: Reset trusted domains
+      when: nextcloud_current_domains.stdout_lines != nextcloud_trusted_domains
+      block:
+        - name: Delete old trusted domains
+          ansible.builtin.command:
+            argv: "{{ nextcloud_occ + ['config:system:delete', 'trusted_domains'] }}"
+            chdir: "{{ nextcloud_deploy_dir }}"
+          changed_when: true
+
+        - name: Set trusted domains
+          ansible.builtin.command:
+            argv: "{{ nextcloud_occ + ['config:system:set', 'trusted_domains', idx | string, '--value=' + item] }}"
+            chdir: "{{ nextcloud_deploy_dir }}"
+          loop: "{{ nextcloud_trusted_domains }}"
+          loop_control:
+            index_var: idx
+          changed_when: true
+
+    - name: Use cron for background jobs
+      ansible.builtin.command:
+        argv: "{{ nextcloud_occ + ['background:cron'] }}"
+        chdir: "{{ nextcloud_deploy_dir }}"
+      changed_when: false
+
+- name: Show summary
+  ansible.builtin.debug:
+    msg:
+      - "Deploy dir: {{ nextcloud_deploy_dir }}"
+      - "Admin user: {{ nextcloud_user }}"
+      - "Nextcloud:  {{ (nextcloud_scheme + '://' + nginx_domain + '/nextcloud/') if nextcloud_behind_proxy | bool else 'http://localhost:8080' }}"
